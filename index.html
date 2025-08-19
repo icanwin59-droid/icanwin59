@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"/>
+<title>Engineer Work Order Pro v1 — r6.1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bd:#1f2937; --muted:#6b7280; --bg:#f7f7f8; --card:#fff;
+    --ring:#111; /* 匯出時用 */
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:#111;-webkit-text-size-adjust:100%}
+  body{font-family:"Noto Sans TC",-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif}
+  .pagewrap{max-width:1024px;margin:18px auto;padding:0 12px}
+
+  /* === 最外黑框（編輯細、匯出加粗） === */
+  .outer-frame{border:3px solid #000;padding:14px;background:#fff;margin:0 auto;max-width:1000px}
+
+  /* 內頁卡片 */
+  .sheet{background:var(--card);border:1.5px solid var(--bd);border-radius:10px;overflow:hidden;box-shadow:0 10px 24px rgba(0,0,0,.06)}
+  header.app{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #e5e7eb;background:#fff}
+  .title{font-weight:700;font-size:20px;line-height:1.1}
+  .subtitle.ver{font-size:12px;color:var(--muted)}
+  .spacer{flex:1}
+  .btn{appearance:none;border:1px solid #d1d5db;background:#fff;color:#111;border-radius:12px;padding:10px 14px;font-weight:700;cursor:pointer}
+  .btn:active{transform:translateY(1px)}
+  .select{border:1px solid #d1d5db;border-radius:12px;padding:10px 14px;font-weight:700;background:#fff}
+
+  .section{border-top:1px dashed #e5e7eb}
+  .section-head{padding:10px 16px;font-weight:700;background:#f9fafb;border-top:1px solid #eef2f7}
+  .section-body{padding:14px 16px}
+
+  /* === 基本資料：左標籤右輸入，避免溢出 === */
+  .form-grid{display:flex;flex-direction:column;gap:12px}
+  .form-row{display:flex;align-items:center;gap:14px;width:100%}
+  .form-row label{flex:0 0 150px;max-width:150px;font-weight:700;line-height:1.3}
+  .form-row input,.form-row textarea{
+    flex:1;min-width:0;max-width:100%;
+    border:1.8px solid #111;border-radius:14px;padding:12px 14px;font-size:16px;background:#fff;
+  }
+
+  /* Break 區塊（可關閉） */
+  .break-wrap{display:none;align-items:center;gap:12px;margin-top:6px}
+  .break-wrap input[type="number"]{width:110px;border:1.8px solid #111;border-radius:12px;padding:10px 12px}
+
+  .note-muted{color:var(--muted);font-size:12px}
+
+  /* 表格 */
+  table{width:100%;border-collapse:collapse;border:2px solid #111;table-layout:fixed}
+  th,td{border:2px solid #111;padding:10px 8px;vertical-align:top;word-wrap:break-word}
+  thead th{background:#f3f4f6}
+  td[contenteditable]{min-height:28px}
+  td[contenteditable]:empty:before{content:attr(placeholder);color:#9ca3af}
+
+  .btn-small{border-radius:10px;padding:6px 10px}
+
+  /* 簽名區 */
+  .sig-wrap{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:720px){.sig-wrap{grid-template-columns:1fr}}
+  .sig-box{border:2px dashed #999;padding:12px;border-radius:12px;background:#fff}
+  .sig-title{font-weight:700;margin-bottom:6px}
+  .sig-stage{position:relative}
+  .sig-viewport{transform-origin:center center}
+  canvas.sig{width:100%;height:220px;border:2px solid #111;background:#fff;display:block;border-radius:10px;touch-action:none}
+  .overlay-img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(1);max-width:92%;max-height:92%;display:none;touch-action:none}
+  .sig-ops{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .sig-ops label{display:flex;align-items:center;gap:6px}
+
+  footer.app{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid #e5e7eb;background:#fff}
+
+  /* === 匯出樣式（黑框加粗、隱藏控制） === */
+  .exporting .outer-frame{border:5px solid #000 !important;outline:2px solid #000;background:#fff}
+  .exporting .sheet{border:2px solid #000 !important;outline:1px solid #000;border-radius:0 !important}
+  .exporting th,.exporting td{border-color:#000 !important}
+  .exporting .section-head{border-top-color:#000}
+  .exporting .form-row input,.exporting .form-row textarea{border-color:#000}
+  .exporting *, .exporting .sig-stage, .exporting .section-body{overflow:visible !important}
+  .exporting .hide-on-export, .exporting .ver {display:none !important}
+  .exporting #workAll{max-width:none!important;width:1000px!important;margin:0 auto!important}
+
+  /* 預覽遮罩（iOS 備援） */
+  #previewMask{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;z-index:9999;color:#fff}
+  #previewMask .inner{position:absolute;inset:0;display:flex;flex-direction:column}
+  #previewMask header{padding:10px;display:flex;justify-content:space-between;align-items:center}
+  #previewMask header .title{font-weight:700}
+  #previewMask header .ops{display:flex;gap:8px}
+  #previewMask button{background:#fff;border:0;border-radius:6px;padding:8px 12px;font-weight:700}
+  #previewMask .tip{padding:0 10px 10px;color:#ddd;font-size:12px}
+  #previewImg{flex:1;width:100%;object-fit:contain}
+</style>
+</head>
+<body>
+<div class="pagewrap" id="pagewrap">
+  <div id="workAll" class="outer-frame">
+    <div class="sheet" id="workorder">
+      <header class="app">
+        <div>
+          <div class="title" id="appTitle">工程師電子工單 Pro v1</div>
+          <div class="subtitle ver">r6.1：統一黑框／語言切換／可關閉休息／簽名相機相簿／PNG 匯出</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="hide-on-export" style="display:flex;gap:8px;align-items:center">
+          <label id="langLab">語言</label>
+          <select id="langSel" class="select">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+          </select>
+          <button class="btn" type="button" id="exportPNG">Export PNG</button>
+        </div>
+      </header>
+
+      <!-- 基本資料 -->
+      <section class="section">
+        <div class="section-head" id="secBasic">基本資料</div>
+        <div class="section-body">
+          <div class="form-grid">
+            <div class="form-row"><label for="company" data-i="lab_company">公司名稱：</label><input id="company" type="text"/></div>
+            <div class="form-row"><label for="client" data-i="lab_client">客戶名稱：</label><input id="client" type="text"/></div>
+            <div class="form-row"><label for="device" data-i="lab_device">設備名稱：</label><input id="device" type="text"/></div>
+            <div class="form-row"><label for="serial" data-i="lab_serial">設備序號：</label><input id="serial" type="text"/></div>
+            <div class="form-row"><label for="date" data-i="lab_date">日期：</label><input id="date" type="date"/></div>
+            <div class="form-row"><label for="arrival" data-i="lab_arrival">到達時間：</label><input id="arrival" type="time"/></div>
+            <div class="form-row"><label for="departure" data-i="lab_depart">離開時間：</label><input id="departure" type="time"/></div>
+
+            <div class="form-row" style="align-items:flex-start">
+              <label data-i="lab_breakSwitch">啟用休息時間：</label>
+              <div style="flex:1;max-width:100%">
+                <input id="breakEnable" type="checkbox" style="width:22px;height:22px;vertical-align:middle">
+                <span id="breakTitle" class="note-muted" style="margin-left:6px">啟用休息</span>
+                <div id="breakWrap" class="break-wrap">
+                  <span data-i="lab_breakM">休息（分鐘）</span>
+                  <input id="breakMin" type="number" min="0" step="1" value="0">
+                </div>
+                <div class="note-muted" style="margin-top:6px">
+                  <span data-i="lab_worktime">工作時長：</span>
+                  <span id="duration">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 維修內容 -->
+      <section class="section">
+        <div class="section-head" id="secMaint">維修 / 保養內容（左右平行）</div>
+        <div class="section-body">
+          <table id="tbl-maint">
+            <thead>
+              <tr>
+                <th style="width:56px" data-i="th_idx">項次</th>
+                <th data-i="th_left">內容</th>
+                <th data-i="th_right">內容</th>
+                <th style="width:84px" data-i="th_act">操作</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div class="sig-ops hide-on-export" style="margin-top:8px">
+            <button class="btn btn-small" type="button" id="addMaint" data-i="btn_addRow">＋ 新增一列</button>
+            <button class="btn btn-small" type="button" id="clearMaint" data-i="btn_clear">清空</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 更換零件 -->
+      <section class="section">
+        <div class="section-head" id="secParts">更換零件</div>
+        <div class="section-body">
+          <table id="tbl-parts">
+            <thead>
+              <tr>
+                <th style="width:56px" data-i="th_idx">項次</th>
+                <th data-i="th_part">零件名稱 / 故障描述</th>
+                <th style="width:84px" data-i="th_act">操作</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <div class="sig-ops hide-on-export" style="margin-top:8px">
+            <button class="btn btn-small" type="button" id="addPart" data-i="btn_addPart">＋ 新增零件</button>
+            <button class="btn btn-small" type="button" id="clearParts" data-i="btn_clear">清空</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 備註 -->
+      <section class="section">
+        <div class="section-head" id="secNotes">備註 / 建議</div>
+        <div class="section-body">
+          <div class="form-grid">
+            <div class="form-row" style="align-items:flex-start">
+              <label for="notes" data-i="lab_notes">內容：</label>
+              <textarea id="notes" rows="4" style="resize:vertical"></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 簽名 -->
+      <section class="section">
+        <div class="section-head" id="secSign">簽名</div>
+        <div class="section-body">
+          <div class="sig-wrap">
+            <!-- 工程師 -->
+            <div class="sig-box">
+              <div class="sig-title" id="sigEngTitle">工程師簽名</div>
+              <div class="sig-stage">
+                <div id="engViewport" class="sig-viewport">
+                  <canvas id="sigEng" class="sig"></canvas>
+                </div>
+                <img id="engImg" class="overlay-img" alt="Engineer overlay">
+              </div>
+              <div class="sig-ops hide-on-export">
+                <button class="btn btn-small" type="button" id="btnClearEng" data-i="btn_clearEng">清除工程師簽名</button>
+                <label><span data-i="lab_sigSize">簽名大小</span>
+                  <input id="engScale" type="range" min="60" max="160" value="100">
+                </label>
+              </div>
+              <div class="sig-ops hide-on-export">
+                <button class="btn btn-small" type="button" id="btnEngCamera" data-i="btn_camera">📷 直接拍照</button>
+                <button class="btn btn-small" type="button" id="btnEngGallery" data-i="btn_gallery">🖼️ 從相簿選擇</button>
+                <button class="btn btn-small" type="button" id="btnEngImgClear" data-i="btn_clearImg">移除圖片</button>
+                <label><span data-i="lab_imgSize">圖片大小</span>
+                  <input id="engImgScale" type="range" min="50" max="160" value="100">
+                </label>
+              </div>
+              <input id="engFileCamera" type="file" accept="image/*" capture="environment" hidden>
+              <input id="engFileGallery" type="file" accept="image/*" hidden>
+            </div>
+
+            <!-- 客戶 -->
+            <div class="sig-box">
+              <div class="sig-title" id="sigCusTitle">客戶簽名 / 蓋章</div>
+              <div class="sig-stage">
+                <div id="cusViewport" class="sig-viewport">
+                  <canvas id="sigCus" class="sig"></canvas>
+                </div>
+                <img id="stampImg" class="overlay-img" alt="Stamp">
+              </div>
+              <div class="sig-ops hide-on-export">
+                <button class="btn btn-small" type="button" id="btnClearCus" data-i="btn_clearCus">清除客戶簽名</button>
+                <label><span data-i="lab_sigSize">簽名大小</span>
+                  <input id="cusSigScale" type="range" min="60" max="160" value="100">
+                </label>
+              </div>
+              <div class="sig-ops hide-on-export">
+                <button class="btn btn-small" type="button" id="btnStampCamera" data-i="btn_camera">📷 直接拍照</button>
+                <button class="btn btn-small" type="button" id="btnStampGallery" data-i="btn_gallery">🖼️ 從相簿選擇</button>
+                <button class="btn btn-small" type="button" id="btnStampClear" data-i="btn_clearStamp">清除蓋章</button>
+                <label><span data-i="lab_stampSize">蓋章大小</span>
+                  <input id="stampScale" type="range" min="50" max="160" value="100">
+                </label>
+              </div>
+              <input id="stampFileCamera" type="file" accept="image/*" capture="environment" hidden>
+              <input id="stampFileGallery" type="file" accept="image/*" hidden>
+            </div>
+          </div>
+          <div class="note-muted" style="margin-top:6px" id="tipText">
+            提示：簽名可用手指或滑鼠；疊圖可相機/相簿導入、拖曳與縮放。
+          </div>
+        </div>
+      </section>
+
+      <footer class="app hide-on-export">
+        <div class="left">
+          <button class="btn" type="button" id="btnClearAll" data-i="btn_clearAll">清除全部資料</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<!-- iOS 預覽遮罩 -->
+<div id="previewMask">
+  <div class="inner">
+    <header>
+      <div class="title" id="prevTitle">預覽圖片（長按可儲存到照片）</div>
+      <div class="ops">
+        <button id="btnOpenTab">在本頁開啟</button>
+        <button id="btnClosePrev">關閉</button>
+      </div>
+    </header>
+    <div class="tip" id="prevTip">若未自動下載，請長按下方圖片並選「加入照片」。</div>
+    <img id="previewImg" alt="預覽圖片">
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  const $=s=>document.querySelector(s);
+  const DPR=()=>Math.max(1,window.devicePixelRatio||1);
+  const pad=n=>String(n).padStart(2,'0');
+  const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+
+  /* ===== 語系 ===== */
+  const i18n={
+    zh:{
+      appTitle:'工程師電子工單 Pro v1',
+      lang:'語言', export:'匯出 A4 PNG', secBasic:'基本資料',
+      lab_company:'公司名稱：', lab_client:'客戶名稱：', lab_device:'設備名稱：', lab_serial:'設備序號：',
+      lab_date:'日期：', lab_arrival:'到達時間：', lab_depart:'離開時間：',
+      lab_breakSwitch:'啟用休息時間：', lab_breakM:'休息（分鐘）', lab_worktime:'工作時長：',
+      secMaint:'維修 / 保養內容（左右平行）', th_idx:'項次', th_left:'內容', th_right:'內容', th_act:'操作',
+      btn_addRow:'＋ 新增一列', btn_clear:'清空', secParts:'更換零件', th_part:'零件名稱 / 故障描述', btn_addPart:'＋ 新增零件',
+      secNotes:'備註 / 建議', lab_notes:'內容：', secSign:'簽名',
+      sigEngTitle:'工程師簽名', sigCusTitle:'客戶簽名 / 蓋章',
+      btn_clearEng:'清除工程師簽名', btn_clearCus:'清除客戶簽名', btn_clearStamp:'清除蓋章',
+      lab_sigSize:'簽名大小', lab_imgSize:'圖片大小', lab_stampSize:'蓋章大小',
+      btn_camera:'📷 直接拍照', btn_gallery:'🖼️ 從相簿選擇', btn_clearImg:'移除圖片',
+      tip:'提示：簽名可用手指或滑鼠；疊圖可相機/相簿導入、拖曳與縮放。',
+      btn_clearAll:'清除全部資料',
+      prevTitle:'預覽圖片（長按可儲存到照片）', prevTip:'若未自動下載，請長按下方圖片並選「加入照片」。'
+    },
+    en:{
+      appTitle:'Engineer Work Order Pro v1',
+      lang:'Language', export:'Export PNG', secBasic:'Basic Info',
+      lab_company:'Company:', lab_client:'Client:', lab_device:'Device:', lab_serial:'Serial No.:',
+      lab_date:'Date:', lab_arrival:'Arrival Time:', lab_depart:'Departure Time:',
+      lab_breakSwitch:'Enable Break:', lab_breakM:'Break (min)', lab_worktime:'Working Time:',
+      secMaint:'Maintenance / Service (Left & Right)', th_idx:'#', th_left:'Content', th_right:'Content', th_act:'Action',
+      btn_addRow:'+ Add Row', btn_clear:'Clear', secParts:'Replaced Parts', th_part:'Part Name / Fault Description', btn_addPart:'+ Add Part',
+      secNotes:'Notes / Suggestions', lab_notes:'Text:', secSign:'Signatures',
+      sigEngTitle:'Engineer Signature', sigCusTitle:'Customer Sign / Stamp',
+      btn_clearEng:'Clear Engineer Signature', btn_clearCus:'Clear Customer Signature', btn_clearStamp:'Clear Stamp',
+      lab_sigSize:'Sign Size', lab_imgSize:'Image Size', lab_stampSize:'Stamp Size',
+      btn_camera:'📷 Camera', btn_gallery:'🖼️ Gallery', btn_clearImg:'Remove Image',
+      tip:'Tip: Sign with finger/mouse; overlay images can be imported from camera/gallery, then drag & scale.',
+      btn_clearAll:'Clear All',
+      prevTitle:'Preview (long-press to save)', prevTip:'If not auto-downloaded, long-press the image below to save to Photos.'
+    }
+  };
+  const nodesMap=[
+    ['appTitle','appTitle'],['langLab','lang'],['exportPNG','export'],['secBasic','secBasic'],
+    ['secMaint','secMaint'],['secParts','secParts'],['secNotes','secNotes'],['secSign','secSign'],
+    ['sigEngTitle','sigEngTitle'],['sigCusTitle','sigCusTitle'],
+    ['tipText','tip'],['btnClearAll','btn_clearAll'],['prevTitle','prevTitle'],['prevTip','prevTip'],
+  ];
+  const dataAttrMap=[
+    ['lab_company','[data-i="lab_company"]'],['lab_client','[data-i="lab_client"]'],
+    ['lab_device','[data-i="lab_device"]'],['lab_serial','[data-i="lab_serial"]'],
+    ['lab_date','[data-i="lab_date"]'],['lab_arrival','[data-i="lab_arrival"]'],
+    ['lab_depart','[data-i="lab_depart"]'],['lab_breakSwitch','[data-i="lab_breakSwitch"]'],
+    ['lab_breakM','[data-i="lab_breakM"]'],['lab_worktime','[data-i="lab_worktime"]'],
+    ['th_idx','[data-i="th_idx"]'],['th_left','[data-i="th_left"]'],['th_right','[data-i="th_right"]'],['th_act','[data-i="th_act"]'],
+    ['th_part','[data-i="th_part"]'],['btn_addRow','[data-i="btn_addRow"]'],['btn_clear','[data-i="btn_clear"]'],['btn_addPart','[data-i="btn_addPart"]'],
+    ['lab_notes','[data-i="lab_notes"]'],['btn_clearEng','[data-i="btn_clearEng"]'],['btn_clearCus','[data-i="btn_clearCus"]'],
+    ['btn_clearStamp','[data-i="btn_clearStamp"]'],['lab_sigSize','[data-i="lab_sigSize"]'],
+    ['lab_imgSize','[data-i="lab_imgSize"]'],['lab_stampSize','[data-i="lab_stampSize"]'],
+    ['btn_camera','[data-i="btn_camera"]'],['btn_gallery','[data-i="btn_gallery"]'],['btn_clearImg','[data-i="btn_clearImg"]'],
+  ];
+  function applyLang(lang){
+    const L=i18n[lang]||i18n.zh;
+    nodesMap.forEach(([id,key])=>{ const el=document.getElementById(id); if(el) el.textContent=L[key]; });
+    dataAttrMap.forEach(([key,sel])=>{ document.querySelectorAll(sel).forEach(el=>el.textContent=L[key]); });
+    document.getElementById('exportPNG').textContent=L.export;
+    document.getElementById('breakTitle').textContent = (lang==='en'?'Enable Break':'啟用休息');
+  }
+  $('#langSel').addEventListener('change',e=>applyLang(e.target.value));
+  applyLang($('#langSel').value);
+
+  /* ===== 工時（含 Break） ===== */
+  function minsFrom(t){ if(!t) return null; const [h,m]=t.split(':').map(Number); return h*60+m; }
+  function calcDuration(){
+    const a=$('#arrival').value, d=$('#departure').value, brkEn=$('#breakEnable').checked, brk=parseInt($('#breakMin').value||'0',10);
+    const out=$('#duration');
+    if(!a||!d){ out.textContent='—'; return; }
+    let start=minsFrom(a), end=minsFrom(d); if(end<start) end+=1440;
+    let mins=end-start; if(brkEn) mins=Math.max(0, mins-(isNaN(brk)?0:brk));
+    const h=Math.floor(mins/60), m=mins%60; out.textContent=${h} ${$('#langSel').value==='en'?'hr':'小時'} ${m} ${$('#langSel').value==='en'?'min':'分'};
+  }
+  ['arrival','departure','breakMin','breakEnable'].forEach(id=>document.getElementById(id).addEventListener('input',calcDuration));
+  $('#breakEnable').addEventListener('change',()=>{
+    $('#breakWrap').style.display = $('#breakEnable').checked ? 'flex' : 'none';
+    calcDuration();
+  });
+
+  /* ===== 表格 ===== */
+  const tbMaint=$('#tbl-maint tbody'), tbParts=$('#tbl-parts tbody');
+  function renumber(tb){[...tb.children].forEach((tr,i)=>tr.firstElementChild.textContent=i+1);}
+  function addMaintRow(){
+    const i=tbMaint.children.length+1;
+    tbMaint.insertAdjacentHTML('beforeend',
+      <tr><td style="text-align:center">${i}</td>
+        <td contenteditable placeholder="${$('#langSel').value==='en'?'Left content':'左側內容'}"></td>
+        <td contenteditable placeholder="${$('#langSel').value==='en'?'Right content':'右側內容'}"></td>
+        <td><button class="btn btn-small btn-del" type="button">${$('#langSel').value==='en'?'Del':'刪除'}</button></td></tr>);
+  }
+  function addPartRow(){
+    const i=tbParts.children.length+1;
+    tbParts.insertAdjacentHTML('beforeend',
+      <tr><td style="text-align:center">${i}</td>
+        <td contenteditable placeholder="${$('#langSel').value==='en'?'Part name / fault':'零件名稱 / 故障描述'}"></td>
+        <td><button class="btn btn-small btn-del" type="button">${$('#langSel').value==='en'?'Del':'刪除'}</button></td></tr>);
+  }
+  $('#addMaint').addEventListener('click',addMaintRow);
+  $('#clearMaint').addEventListener('click',()=>{tbMaint.innerHTML='';for(let i=0;i<4;i++)addMaintRow();});
+  $('#addPart').addEventListener('click',addPartRow);
+  $('#clearParts').addEventListener('click',()=>{tbParts.innerHTML='';addPartRow();});
+  document.addEventListener('click',e=>{ if(e.target.classList.contains('btn-del')){ const tr=e.target.closest('tr'),tb=tr.parentElement; tr.remove(); renumber(tb); } });
+  for(let i=0;i<4;i++) addMaintRow(); addPartRow();
+
+  /* ===== 簽名（含暫存＋縮放） ===== */
+  function drawDataURLToCanvas(canvas, dataURL){
+    return new Promise(res=>{ if(!dataURL) return res(); const img=new Image(); img.onload=()=>{ const ctx=canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height); ctx.imageSmoothingQuality='high'; ctx.drawImage(img,0,0,canvas.width,canvas.height); res(); }; img.src=dataURL; });
+  }
+  function setupSignature(canvas, storageKey){
+    const ctx=canvas.getContext('2d');
+    function resizePreserve(){
+      let backup=null; try{ backup=canvas.toDataURL('image/png'); }catch(e){}
+      const r=canvas.getBoundingClientRect(), dpr=DPR();
+      canvas.width=Math.max(2,Math.floor(r.width*dpr)); canvas.height=Math.max(2,Math.floor(r.height*dpr));
+      ctx.setTransform(dpr,0,0,dpr,0,0); ctx.lineWidth=2; ctx.lineCap='round'; ctx.strokeStyle='#000';
+      if(backup) return drawDataURLToCanvas(canvas, backup);
+      const saved=localStorage.getItem(storageKey); if(saved) return drawDataURLToCanvas(canvas, saved);
+    }
+    const save=()=>{ try{ localStorage.setItem(storageKey, canvas.toDataURL('image/png')); }catch(e){} };
+    let drawing=false,last=null;
+    const pt=e=>{const t=(e.touches&&e.touches[0])||e; const r=canvas.getBoundingClientRect(); return {x:t.clientX-r.left,y:t.clientY-r.top};};
+    const start=e=>{drawing=true; last=pt(e); e.preventDefault();};
+    const move =e=>{if(!drawing)return; const p=pt(e); ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(p.x,p.y); ctx.stroke(); last=p; e.preventDefault();};
+    const end  =()=>{ if(drawing){ drawing=false; save(); } };
+    canvas.style.touchAction='none';
+    canvas.addEventListener('pointerdown',start,{passive:false});
+    canvas.addEventListener('pointermove',move ,{passive:false});
+    canvas.addEventListener('pointerup',  end  ,{passive:false});
+    canvas.addEventListener('touchstart', start,{passive:false});
+    canvas.addEventListener('touchmove',  move ,{passive:false});
+    canvas.addEventListener('touchend',   end  ,{passive:false});
+    canvas.addEventListener('mousedown',  start,{passive:false});
+    canvas.addEventListener('mousemove',  move ,{passive:false});
+    canvas.addEventListener('mouseup',    end  ,{passive:false});
+    window.addEventListener('resize', ()=>setTimeout(resizePreserve,200));
+    window.addEventListener('orientationchange', ()=>setTimeout(resizePreserve,400));
+    resizePreserve();
+    canvas.__clearSig=()=>{ ctx.clearRect(0,0,canvas.width,canvas.height); localStorage.removeItem(storageKey); };
+  }
+  const sigEng=document.getElementById('sigEng');
+  const sigCus=document.getElementById('sigCus');
+  setupSignature(sigEng,'sig-eng'); setupSignature(sigCus,'sig-cus');
+  document.getElementById('btnClearEng').addEventListener('click',()=>sigEng.__clearSig && sigEng.__clearSig());
+  document.getElementById('btnClearCus').addEventListener('click',()=>sigCus.__clearSig && sigCus.__clearSig());
+  function bindScale(rangeId, viewportId){ const r=document.getElementById(rangeId), vp=document.getElementById(viewportId); const apply=()=>{const s=(+r.value||100)/100; vp.style.transform=scale(${s});}; r.addEventListener('input',apply,{passive:true}); apply(); }
+  bindScale('engScale','engViewport'); bindScale('cusSigScale','cusViewport');
+
+  /* 疊圖控制（拍照/相簿/拖曳/縮放） */
+  function makeOverlayController({imgEl,cameraBtn,galleryBtn,clearBtn,cameraInput,galleryInput,scaleInput,storageKey}){
+    const state={x:0,y:0,scale:1};
+    function apply(){imgEl.style.transform=translate(calc(-50% + ${state.x}px),calc(-50% + ${state.y}px)) scale(${state.scale});}
+    function loadFile(f){ if(!f) return; const r=new FileReader(); r.onload=e=>{imgEl.src=e.target.result; imgEl.style.display='block'; state.x=0; state.y=0; state.scale=(+scaleInput.value||100)/100; apply(); localStorage.setItem(storageKey, e.target.result);}; r.readAsDataURL(f); }
+    cameraBtn.addEventListener('click',()=>cameraInput.click(),{passive:true});
+    galleryBtn.addEventListener('click',()=>galleryInput.click(),{passive:true});
+    cameraInput.addEventListener('change',e=>loadFile(e.target.files?.[0]));
+    galleryInput.addEventListener('change',e=>loadFile(e.target.files?.[0]));
+    clearBtn.addEventListener('click',()=>{imgEl.removeAttribute('src'); imgEl.style.display='none'; localStorage.removeItem(storageKey);});
+    scaleInput.addEventListener('input',()=>{state.scale=(+scaleInput.value)/100; apply();});
+    let dragging=false,start=null;
+    imgEl.addEventListener('pointerdown',ev=>{if(imgEl.style.display==='none')return; dragging=true; imgEl.setPointerCapture(ev.pointerId); start={x:ev.clientX,y:ev.clientY,sx:state.x,sy:state.y}; ev.preventDefault();},{passive:false});
+    imgEl.addEventListener('pointermove',ev=>{if(!dragging)return; state.x=start.sx+(ev.clientX-start.x); state.y=start.sy+(ev.clientY-start.y); apply(); ev.preventDefault();},{passive:false});
+    const end=ev=>{dragging=false; try{imgEl.releasePointerCapture(ev.pointerId);}catch{} }; imgEl.addEventListener('pointerup',end,{passive:false}); imgEl.addEventListener('pointercancel',end,{passive:false});
+    const saved=localStorage.getItem(storageKey); if(saved){ imgEl.src=saved; imgEl.style.display='block'; apply(); }
+  }
+  makeOverlayController({
+    imgEl:$('#engImg'), cameraBtn:$('#btnEngCamera'), galleryBtn:$('#btnEngGallery'), clearBtn:$('#btnEngImgClear'),
+    cameraInput:$('#engFileCamera'), galleryInput:$('#engFileGallery'), scaleInput:$('#engImgScale'), storageKey:'img-eng'
+  });
+  makeOverlayController({
+    imgEl:$('#stampImg'), cameraBtn:$('#btnStampCamera'), galleryBtn:$('#btnStampGallery'), clearBtn:$('#btnStampClear'),
+    cameraInput:$('#stampFileCamera'), galleryInput:$('#stampFileGallery'), scaleInput:$('#stampScale'), storageKey:'img-stamp'
+  });
+
+  /* ===== 匯出（A4 PNG；含 iOS 預覽備援） ===== */
+  async function capture(){
+    if(!window.html2canvas){
+      await new Promise((res,rej)=>{ let n=0; const t=setInterval(()=>{ if(window.html2canvas){clearInterval(t);res();} if(++n>60){clearInterval(t);rej(new Error('html2canvas 未載入'));}},100); });
+    }
+    const sc=(Math.min(2,(DPR()||1))+1);
+    return await html2canvas(document.getElementById('workAll'),{
+      useCORS:true,backgroundColor:'#fff',windowWidth:1000,scale:sc,scrollX:0,scrollY:-window.scrollY
+    });
+  }
+  function safeName(s){return (s||'').replace(/[\\/:*?"<>|]/g,'').trim()||'未填';}
+  document.getElementById('exportPNG').addEventListener('click', async ()=>{
+    try{
+      document.body.classList.add('exporting');     // 套用輸出樣式：加粗框線＋隱藏語言/按鈕/版本
+      await new Promise(r=>requestAnimationFrame(r));
+      const canvas=await capture();
+      const d=new Date(), ts=${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())};
+      const fname=${safeName(company.value)}_${safeName(client.value)}_${safeName(device.value)}_${ts}.png;
+      const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+      if(!isIOS){
+        const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=fname; a.click(); URL.revokeObjectURL(url);
+      }else{
+        const fr=new FileReader(); fr.onload=()=>{ const mask=document.getElementById('previewMask'); const img=document.getElementById('previewImg'); img.src=fr.result; mask.style.display='block'; }; fr.readAsDataURL(blob);
+      }
+    }catch(e){ alert('匯出失敗：'+(e?.message||e)); }
+    finally{ document.body.classList.remove('exporting'); } // 還原
+  });
+  document.getElementById('btnClosePrev').addEventListener('click',()=>{document.getElementById('previewMask').style.display='none';});
+  document.getElementById('btnOpenTab').addEventListener('click',()=>{ const src=document.getElementById('previewImg').src; if(src) location.href=src; });
+
+  // 清空
+  document.getElementById('btnClearAll').addEventListener('click',()=>{
+    if(!confirm( $('#langSel').value==='en'?'Clear all data?':'確定清除全部資料？')) return;
+    ['sig-eng','sig-cus','img-eng','img-stamp'].forEach(k=>localStorage.removeItem(k));
+    location.reload();
+  });
+});
+</script>
+</body>
+</html>
